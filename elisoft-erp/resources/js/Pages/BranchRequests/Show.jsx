@@ -1,22 +1,24 @@
-import { useForm, usePage } from "@inertiajs/react";
-import Dialog from "@/Components/Overlays/Dialog";
+import { useForm, usePage, Head, Link } from "@inertiajs/react";
+import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import TextInput from "@/Components/Shared/UI/TextInput";
 import InputLabel from "@/Components/Shared/UI/InputLabel";
 import InputError from "@/Components/Shared/UI/InputError";
-import { MdCheck, MdClose, MdPersonAdd, MdBusiness } from "react-icons/md";
+import { MdCheck, MdClose, MdPersonAdd, MdBusiness, MdArrowBack } from "react-icons/md";
 import { useState } from "react";
 import CreateUserModal from "@/Components/Features/Users/CreateUserModal";
 
-export default function ReviewBranchRequestModal({ show, onClose, request }) {
-    const { unassignedManagers, roles, allBranches, auth } = usePage().props;
+export default function Show({ branchRequest, unassignedManagers, roles, allBranches }) {
+    const { auth } = usePage().props;
     const [isApproving, setIsApproving] = useState(false);
     const [showCreateManagerModal, setShowCreateManagerModal] = useState(false);
+    // Use local state so we can dynamically append a newly created manager without reloading the page
+    const [localUnassignedManagers, setLocalUnassignedManagers] = useState(unassignedManagers);
 
     const { data, setData, patch, processing, errors } = useForm({
         status: "",
-        official_name: request?.proposed_name || "",
+        official_name: branchRequest?.proposed_name || "",
+        proposed_budget: branchRequest?.proposed_budget || "",
         manager_id: "",
-        branch_code: "", // Can be auto-generated later in backend or here
     });
 
     const handleAction = (status) => {
@@ -29,90 +31,37 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
     };
 
     const submit = (status = "approved") => {
-        patch(route("branch-requests.update-status", request.id), {
+        patch(route("branch-requests.update-status", branchRequest.id), {
             data: { ...data, status },
-            onSuccess: () => onClose(),
+            onSuccess: () => setIsApproving(false),
         });
     };
 
-    const footer = (
-        <div className="flex justify-between w-full">
-            <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-                Close
-            </button>
-
-            {!isApproving &&
-                request.status === "pending" &&
-                auth?.can?.approveBranchRequest && (
-                    <div className="flex gap-2">
-                        <button
-                            onClick={() => handleAction("rejected")}
-                            className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 border border-red-200 rounded-lg font-bold hover:bg-red-100"
-                        >
-                            <MdClose size={18} />
-                            Reject Proposal
-                        </button>
-                        <button
-                            onClick={() => handleAction("approved")}
-                            className="flex items-center gap-2 px-4 py-2 bg-[#2d6a7f] text-white rounded-lg font-bold hover:bg-[#255768] shadow-md"
-                        >
-                            <MdCheck size={18} />
-                            Approve & Launch
-                        </button>
-                    </div>
-                )}
-
-            {!isApproving &&
-                request.status === "pending" &&
-                !auth?.can?.approveBranchRequest && (
-                    <p className="text-sm text-emerald-700 bg-emerald-50 px-4 py-2 rounded-lg font-medium border border-emerald-100">
-                        Awaiting Management Approval
-                    </p>
-                )}
-
-            {isApproving && (
-                <div className="flex gap-2">
-                    <button
-                        onClick={() => setIsApproving(false)}
-                        className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
-                    >
-                        Back
-                    </button>
-                    <button
-                        onClick={() => submit("approved")}
-                        disabled={processing}
-                        className="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 shadow-md"
-                    >
-                        <MdBusiness size={18} />
-                        {processing ? "Processing..." : "Finish & Open Branch"}
-                    </button>
-                </div>
-            )}
-        </div>
-    );
-
     return (
-        <>
-            <Dialog
-                show={show}
-                onClose={onClose}
-                title={
-                    isApproving
-                        ? "Branch Registry Selection"
-                        : "Proposal Details"
-                }
-                description={
-                    isApproving
-                        ? "Finalize the details and assign leadership."
-                        : "Review the business case for this expansion."
-                }
-                maxWidth="xl"
-                footer={footer}
-            >
+        <AuthenticatedLayout>
+            <Head title="Review Proposal" />
+
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div>
+                    <Link
+                        href={route("branch-requests.index")}
+                        className="flex items-center gap-1 text-sm font-bold text-[#2d6a7f] hover:underline mb-2"
+                    >
+                        <MdArrowBack />
+                        Back to Requests
+                    </Link>
+                    <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
+                        {isApproving ? "Branch Registry Selection" : "Proposal Details"}
+                    </h1>
+                    <p className="text-gray-500 text-base mt-2 leading-relaxed">
+                        {isApproving
+                            ? "Finalize the details and assign leadership."
+                            : "Review the business case for this expansion."}
+                    </p>
+                </div>
+            </div>
+
+            <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden p-6 max-w-3xl">
                 {!isApproving ? (
                     <div className="space-y-6">
                         <div className="grid grid-cols-2 gap-4">
@@ -121,7 +70,7 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                                     Proposed Name
                                 </p>
                                 <p className="font-semibold text-gray-800">
-                                    {request.proposed_name}
+                                    {branchRequest.proposed_name}
                                 </p>
                             </div>
                             <div className="p-3 bg-gray-50 rounded-lg border border-gray-100">
@@ -132,7 +81,7 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                                     {new Intl.NumberFormat("en-ET", {
                                         style: "currency",
                                         currency: "ETB",
-                                    }).format(request.proposed_budget)}
+                                    }).format(branchRequest.proposed_budget)}
                                 </p>
                             </div>
                         </div>
@@ -142,7 +91,7 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                                 Proposed Location
                             </p>
                             <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100">
-                                {request.geographic_location}
+                                {branchRequest.geographic_location}
                             </p>
                         </div>
 
@@ -151,8 +100,35 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                                 Strategic Justification
                             </p>
                             <p className="text-sm text-gray-700 bg-gray-50 p-3 rounded-lg border border-gray-100 whitespace-pre-wrap">
-                                {request.justification}
+                                {branchRequest.justification}
                             </p>
+                        </div>
+
+                        <div className="pt-4 flex items-center justify-end gap-3 border-t border-gray-100">
+                            {branchRequest.status === "pending" && auth?.can?.approveBranchRequest ? (
+                                <>
+                                    <button
+                                        onClick={() => handleAction("rejected")}
+                                        className="flex items-center gap-2 px-4 py-2 bg-red-50 text-red-700 border border-red-200 rounded-lg font-bold hover:bg-red-100"
+                                    >
+                                        <MdClose size={18} />
+                                        Reject Proposal
+                                    </button>
+                                    <button
+                                        onClick={() => handleAction("approved")}
+                                        className="flex items-center gap-2 px-4 py-2 bg-[#2d6a7f] text-white rounded-lg font-bold hover:bg-[#255768] shadow-md"
+                                    >
+                                        <MdCheck size={18} />
+                                        Approve & Launch
+                                    </button>
+                                </>
+                            ) : (
+                                branchRequest.status === "pending" && !auth?.can?.approveBranchRequest && (
+                                    <p className="text-sm text-emerald-700 bg-emerald-50 px-4 py-2 rounded-lg font-medium border border-emerald-100">
+                                        Awaiting Management Approval
+                                    </p>
+                                )
+                            )}
                         </div>
                     </div>
                 ) : (
@@ -173,6 +149,27 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                             />
                             <InputError
                                 message={errors.official_name}
+                                className="mt-2"
+                            />
+                        </div>
+
+                        <div>
+                            <InputLabel
+                                htmlFor="proposed_budget"
+                                value="Approved Budget Limit (ETB)"
+                            />
+                            <TextInput
+                                id="proposed_budget"
+                                type="number"
+                                min="0"
+                                value={data.proposed_budget}
+                                onChange={(e) =>
+                                    setData("proposed_budget", e.target.value)
+                                }
+                                className="mt-1 block w-full"
+                            />
+                            <InputError
+                                message={errors.proposed_budget}
                                 className="mt-2"
                             />
                         </div>
@@ -202,13 +199,13 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                                 <option value="">
                                     Select an available manager...
                                 </option>
-                                {unassignedManagers.map((m) => (
+                                {localUnassignedManagers.map((m) => (
                                     <option key={m.id} value={m.id}>
                                         {m.full_name} ({m.email})
                                     </option>
                                 ))}
                             </select>
-                            {unassignedManagers.length === 0 && (
+                            {localUnassignedManagers.length === 0 && (
                                 <p className="mt-1 text-[11px] text-amber-600 font-medium">
                                     No available managers found. Please create
                                     one.
@@ -220,21 +217,44 @@ export default function ReviewBranchRequestModal({ show, onClose, request }) {
                             />
                         </div>
 
-                        <p className="text-[11px] text-gray-400 italic">
+                        <p className="text-[11px] text-gray-400 italic mb-4">
                             * Approving this will instantly create the Branch
                             record and alert the assigned manager.
                         </p>
+
+                        <div className="pt-4 flex items-center justify-end gap-3 border-t border-gray-100">
+                            <button
+                                onClick={() => setIsApproving(false)}
+                                className="px-4 py-2 text-sm font-medium text-gray-500 hover:text-gray-700"
+                            >
+                                Back
+                            </button>
+                            <button
+                                onClick={() => submit("approved")}
+                                disabled={processing}
+                                className="flex items-center gap-2 px-6 py-2 bg-emerald-600 text-white rounded-lg font-bold hover:bg-emerald-700 shadow-md"
+                            >
+                                <MdBusiness size={18} />
+                                {processing ? "Processing..." : "Finish & Open Branch"}
+                            </button>
+                        </div>
                     </div>
                 )}
-            </Dialog>
+            </div>
 
-            {/* Nested Modal for creating a new manager without leaving the approval state */}
             <CreateUserModal
                 show={showCreateManagerModal}
                 onClose={() => setShowCreateManagerModal(false)}
                 roles={roles}
                 branches={allBranches}
+                lockedRole="branch_manager"
+                bypassBranchRequirement={true}
+                quickCreate={true}
+                onSuccess={(newUser) => {
+                    setLocalUnassignedManagers([...localUnassignedManagers, newUser]);
+                    setData("manager_id", newUser.id);
+                }}
             />
-        </>
+        </AuthenticatedLayout>
     );
 }

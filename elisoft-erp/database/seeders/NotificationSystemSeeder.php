@@ -104,7 +104,7 @@ class NotificationSystemSeeder extends Seeder
             ],
             [
                 'subject' => 'You Have Been Assigned a New Branch: {{branch_name}}',
-                'body' => "<div style='background-color: #f8fafc; padding: 30px; border-radius: 8px; font-family: sans-serif;'>\n<h2 style='color: #0f172a; margin-top: 0;'>New Branch Assignment</h2>\n<p style='color: #334155; font-size: 15px; line-height: 1.6;'>Congratulations <b>{{full_name}}</b>,<br><br>You have officially been assigned as the Branch Manager for <b>{{branch_name}}</b>! The ERP system has updated your profile permissions.</p>\n<div style='margin-top: 30px;'><a href='{{invitation_link}}' style='display: inline-block; padding: 12px 24px; background-color: #059669; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;'>Open Branch Dashboard</a></div>\n</div>",
+                'body' => "<div style='background-color: #f8fafc; padding: 30px; border-radius: 8px; font-family: sans-serif;'>\n<h2 style='color: #0f172a; margin-top: 0;'>New Branch Assignment</h2>\n<p style='color: #334155; font-size: 15px; line-height: 1.6;'>Congratulations <b>{{full_name}}</b>,<br><br>You have officially been assigned as the Branch Manager for <b>{{branch_name}}</b>! Your next step is to prepare the office rent agreement for this branch.</p>\n<div style='margin-top: 30px;'><a href='{{invitation_link}}' style='display: inline-block; padding: 12px 24px; background-color: #059669; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px;'>Prepare Agreement</a></div>\n</div>",
                 'is_active' => true,
             ]
         );
@@ -117,7 +117,103 @@ class NotificationSystemSeeder extends Seeder
                 'branch_id' => null,
             ],
             [
-                'body' => "Congratulations, you have been assigned as the Manager for <b>{{branch_name}}</b>! You now have full access to its operations dashboard.",
+                'body' => "Congratulations, you have been assigned as the Manager for <b>{{branch_name}}</b>!\nYou have to prepare the agreement for the branch office rent.\n<a href='{{invitation_link}}'>Prepare Agreement</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // ---- AGREEMENTS LIFECYCLE NOTIFICATIONS ----
+
+        // 1. Agreement Review Alert
+        $agreementReviewAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'agreement_review_alert'],
+            ['description' => 'Sent to Legal/Admin when an agreement needs approval.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            ['type_id' => $agreementReviewAlert->id, 'channel_id' => $inApp->id, 'branch_id' => null],
+            [
+                'body' => "A new Office Rent Agreement for branch <b>{{branch_name}}</b> has been submitted by {{full_name}} and requires your legal review.\n<a href='{{invitation_link}}'>Review Agreement</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // 2. Agreement Approved Alert
+        $agreementApprovedAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'agreement_approved_alert'],
+            ['description' => 'Global alert when an agreement is approved.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            ['type_id' => $agreementApprovedAlert->id, 'channel_id' => $inApp->id, 'branch_id' => null],
+            [
+                'body' => "The Rent Agreement <b>{{agreement_code}}</b> for branch {{branch_name}} has been officially Approved and Activated.\n<a href='{{invitation_link}}'>View Agreement</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // 3. Agreement Expiry Alert
+        $agreementExpiryAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'agreement_expiry_alert'],
+            ['description' => 'System alert for upcoming agreement expiry.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            ['type_id' => $agreementExpiryAlert->id, 'channel_id' => $inApp->id, 'branch_id' => null],
+            [
+                'body' => "Warning: The Rent Agreement <b>{{agreement_code}}</b> for branch <b>{{branch_name}}</b> expires in {{days}} days.\nPlease review for renewal.\n<a href='{{invitation_link}}'>View Contract</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // 4. Agreement Renewal Alert
+        $agreementRenewalAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'agreement_renewal_alert'],
+            ['description' => 'Alert sent to Management/Legal when a renewal is requested.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            ['type_id' => $agreementRenewalAlert->id, 'channel_id' => $inApp->id, 'branch_id' => null],
+            [
+                'body' => "Managers for <b>{{branch_name}}</b> has submitted a renewal request for agreement <b>{{agreement_code}}</b>. Please review.\n<a href='{{invitation_link}}'>Review Renewal</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // 5. Agreement Status Alert (Approved/Rejected)
+        $agreementStatusAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'branch_agrement_status_alert'],
+            ['description' => 'Alert sent when an office rent agreement is approved or rejected.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            [
+                'type_id' => $agreementStatusAlert->id,
+                'channel_id' => $inApp->id,
+                'branch_id' => null,
+            ],
+            [
+                'subject' => 'Agreement Status Update',
+                'body' => "The Rent Agreement <b>{{agreement_code}}</b> for branch <b>{{branch_name}}</b> has been <b>{{status}}</b> by the Legal Department. <br /> <a href='{{invitation_link}}' class='text-[#2d6a7f] font-bold underline'>View Agreement</a>",
+                'is_active' => true,
+            ]
+        );
+
+        // 6. Agreement Renewal Status Alert (Approved/Rejected)
+        $renewalStatusAlert = \App\Models\NotificationType::updateOrCreate(
+            ['name' => 'agreement_renewal_status_alert'],
+            ['description' => 'Alert sent when an agreement renewal request is approved or rejected.', 'is_active' => true]
+        );
+
+        \App\Models\NotificationTemplate::updateOrCreate(
+            [
+                'type_id' => $renewalStatusAlert->id,
+                'channel_id' => $inApp->id,
+                'branch_id' => null,
+            ],
+            [
+                'subject' => 'Renewal Status Update',
+                'body' => "The Renewal Request for Agreement <b>{{agreement_code}}</b> (Branch: <b>{{branch_name}}</b>) has been <b>{{status}}</b>. <br /> <a href='{{invitation_link}}' class='text-[#2d6a7f] font-bold underline'>View Details</a>",
                 'is_active' => true,
             ]
         );

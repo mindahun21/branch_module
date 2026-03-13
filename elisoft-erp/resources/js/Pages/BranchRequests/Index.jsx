@@ -1,8 +1,7 @@
 import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
-import { Head, router, usePage } from "@inertiajs/react";
+import { Head, router, usePage, Link } from "@inertiajs/react";
 import DataTable from "@/Components/DataDisplay/DataTable";
 import CreateBranchRequestModal from "@/Components/Features/BranchRequests/CreateBranchRequestModal";
-import ReviewBranchRequestModal from "@/Components/Features/BranchRequests/ReviewBranchRequestModal";
 import { useMemo, useState, useEffect } from "react";
 import {
     MdAdd,
@@ -19,21 +18,12 @@ import {
 export default function Index({ requests, filters }) {
     const { auth } = usePage().props;
     const [showCreateModal, setShowCreateModal] = useState(false);
-    const [showReviewModal, setShowReviewModal] = useState(false);
-    const [selectedRequest, setSelectedRequest] = useState(null);
 
     // Handle auto-opening create modal from redirect if needed
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
-        if (params.get('action') === 'create') {
+        if (params.get("action") === "create") {
             setShowCreateModal(true);
-        }
-        if (params.get('review_id')) {
-            const req = requests.data.find(r => r.id === params.get('review_id'));
-            if (req) {
-                setSelectedRequest(req);
-                setShowReviewModal(true);
-            }
         }
     }, [requests.data]);
 
@@ -43,7 +33,8 @@ export default function Index({ requests, filters }) {
     });
 
     const handlePaginationChange = (updater) => {
-        const nextState = typeof updater === "function" ? updater(pagination) : updater;
+        const nextState =
+            typeof updater === "function" ? updater(pagination) : updater;
         setPagination(nextState);
         router.get(
             route("branch-requests.index"),
@@ -52,7 +43,7 @@ export default function Index({ requests, filters }) {
                 per_page: nextState.pageSize,
                 ...filters,
             },
-            { preserveState: true, preserveScroll: true }
+            { preserveState: true, preserveScroll: true },
         );
     };
 
@@ -71,7 +62,8 @@ export default function Index({ requests, filters }) {
                                 {info.getValue()}
                             </p>
                             <p className="text-[11px] text-gray-400 mt-0.5">
-                                Proposed by: {info.row.original.requester?.full_name}
+                                Proposed by:{" "}
+                                {info.row.original.requester?.full_name}
                             </p>
                         </div>
                     </div>
@@ -83,7 +75,10 @@ export default function Index({ requests, filters }) {
                 cell: (info) => (
                     <div>
                         <p className="text-sm font-bold text-emerald-700">
-                            {new Intl.NumberFormat('en-ET', { style: 'currency', currency: 'ETB' }).format(info.getValue())}
+                            {new Intl.NumberFormat("en-ET", {
+                                style: "currency",
+                                currency: "ETB",
+                            }).format(info.getValue())}
                         </p>
                         <p className="text-[11px] text-gray-500 truncate max-w-[200px]">
                             {info.row.original.geographic_location}
@@ -97,13 +92,25 @@ export default function Index({ requests, filters }) {
                 cell: (info) => {
                     const status = info.getValue();
                     const config = {
-                        pending: { icon: MdPendingActions, class: "bg-amber-50 text-amber-700 border-amber-200" },
-                        approved: { icon: MdCheckCircle, class: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-                        rejected: { icon: MdCancel, class: "bg-red-50 text-red-700 border-red-200" },
+                        pending: {
+                            icon: MdPendingActions,
+                            class: "bg-amber-50 text-amber-700 border-amber-200",
+                        },
+                        approved: {
+                            icon: MdCheckCircle,
+                            class: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                        },
+                        rejected: {
+                            icon: MdCancel,
+                            class: "bg-red-50 text-red-700 border-red-200",
+                        },
                     };
-                    const { icon: Icon, class: className } = config[status] || config.pending;
+                    const { icon: Icon, class: className } =
+                        config[status] || config.pending;
                     return (
-                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${className}`}>
+                        <span
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${className}`}
+                        >
                             <Icon size={14} />
                             {status}
                         </span>
@@ -115,20 +122,20 @@ export default function Index({ requests, filters }) {
                 id: "actions",
                 cell: (info) => (
                     <div className="flex justify-end">
-                        <button
-                            onClick={() => {
-                                setSelectedRequest(info.row.original);
-                                setShowReviewModal(true);
-                            }}
+                        <Link
+                            href={route(
+                                "branch-requests.show",
+                                info.row.original.id,
+                            )}
                             className="bg-white border border-gray-200 text-gray-700 px-4 py-1.5 rounded-lg text-xs font-bold hover:bg-gray-50 transition-all shadow-sm"
                         >
                             Review Details
-                        </button>
+                        </Link>
                     </div>
                 ),
             },
         ],
-        []
+        [],
     );
 
     return (
@@ -137,7 +144,9 @@ export default function Index({ requests, filters }) {
 
             <div className="mb-6 flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Expansion Pipeline</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        New Branch Requests
+                    </h1>
                     <p className="text-gray-500 text-sm mt-1">
                         Track and approve new branch office proposals.
                     </p>
@@ -147,7 +156,10 @@ export default function Index({ requests, filters }) {
                     onClick={() => setShowCreateModal(true)}
                     className="flex items-center gap-2 bg-[#2d6a7f] hover:bg-[#255768] text-white px-5 py-2.5 rounded-lg font-bold transition-all shadow-md group"
                 >
-                    <MdAdd size={20} className="group-hover:scale-110 transition-transform" />
+                    <MdAdd
+                        size={20}
+                        className="group-hover:scale-110 transition-transform"
+                    />
                     <span>Initiate Request</span>
                 </button>
             </div>
@@ -166,14 +178,6 @@ export default function Index({ requests, filters }) {
                 show={showCreateModal}
                 onClose={() => setShowCreateModal(false)}
             />
-
-            {selectedRequest && (
-                <ReviewBranchRequestModal
-                    show={showReviewModal}
-                    onClose={() => setShowReviewModal(false)}
-                    request={selectedRequest}
-                />
-            )}
         </AuthenticatedLayout>
     );
 }

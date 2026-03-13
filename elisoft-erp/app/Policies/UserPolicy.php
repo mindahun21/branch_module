@@ -109,4 +109,12 @@ class UserPolicy
 
         return false;
     }
+
+    /**
+     * Determine whether the user can resend the welcome email.
+     */
+    public function resendWelcome(User $user, User $model): bool
+    {
+        return $user->isSystemAdmin() || $user->isCompanyManager();
+    }
 }

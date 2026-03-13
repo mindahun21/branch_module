@@ -50,6 +50,14 @@ class Branch extends Model
     }
 
     /**
+     * The manager assigned to this branch.
+     */
+    public function branchManager(): HasOne
+    {
+        return $this->hasOne(User::class)->role('branch_manager');
+    }
+
+    /**
      * The original request that initiated this branch.
      */
     public function request(): BelongsTo

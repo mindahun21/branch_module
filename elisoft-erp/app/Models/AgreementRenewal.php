@@ -16,6 +16,7 @@ class AgreementRenewal extends Model
         'renewal_agreement_id',
         'renewal_type',
         'rent_change_percentage',
+        'status',
         'approved_by_id',
         'notes',
         'renewal_date',
