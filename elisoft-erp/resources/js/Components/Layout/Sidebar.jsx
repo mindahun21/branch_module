@@ -9,6 +9,8 @@ import {
     MdPerson,
     MdBusiness,
     MdPendingActions,
+    MdOutlineReceiptLong,
+    MdNotifications,
 } from "react-icons/md";
 import ApplicationLogo from "@/Components/Shared/UI/ApplicationLogo";
 
@@ -28,8 +30,29 @@ export default function Sidebar({ expanded, setExpanded }) {
             label: "Branches",
             icon: <MdBusiness size={24} />,
             href: route("branches.index"),
-            active: route().current("branches.index"),
+            active: route().current("branches.*"),
             show: can.viewBranches,
+        },
+        {
+            label: "Branch Requests",
+            icon: <MdPendingActions size={24} />,
+            href: route("branch-requests.index"),
+            active: route().current("branch-requests.*"),
+            show: can.viewBranchRequests,
+        },
+        {
+            label: "Agreements",
+            icon: <MdOutlineReceiptLong size={24} />,
+            href: route("agreements.index"),
+            active: route().current("agreements.*"),
+            show: can.viewAgreements,
+        },
+        {
+            label: "Notifications",
+            icon: <MdNotifications size={24} />,
+            href: route("notifications.index"),
+            active: route().current("notifications.*"),
+            show: true, // Everyone has a notification box
         },
         {
             label: "Users",

@@ -49,6 +49,11 @@ class HandleInertiaRequests extends Middleware
                     // Branch Workflow 1 Actions
                     'createBranchRequest' => $user->isSystemAdmin(),
                     'approveBranchRequest' => $user->isCompanyManager(),
+                    // Agreements
+                    'viewAgreements' => $user->hasAnyRole(['system_admin', 'company_manager', 'branch_manager', 'legal_officer', 'fleet_manager', 'financial_officer']),
+                    'createOfficeRentAgreement' => $user->hasRole('branch_manager') && $user->branch_id !== null,
+                    'authorizeAgreement' => $user->hasAnyRole(['legal_officer', 'company_manager']),
+                    'updateOfficeRentAgreement' => $user->hasAnyRole(['system_admin', 'legal_officer', 'branch_manager']),
                 ] : [],
             ],
             'notifications' => [

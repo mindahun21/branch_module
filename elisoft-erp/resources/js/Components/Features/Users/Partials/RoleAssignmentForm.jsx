@@ -2,14 +2,15 @@ import InputLabel from '@/Components/Shared/UI/InputLabel';
 import InputError from '@/Components/Shared/UI/InputError';
 import { useMemo } from 'react';
 
-export default function RoleAssignmentForm({ data, setData, errors, roles, branches }) {
+export default function RoleAssignmentForm({ data, setData, errors, roles, branches, lockedRole = null, bypassBranchRequirement = false }) {
     // List of roles that REQUIRE a branch assignment
     const branchRoles = ['branch_manager', 'staff', 'mechanic', 'fleet_manager'];
     
     // Determine if the currently selected role needs a branch
     const isBranchRequired = useMemo(() => {
+        if (bypassBranchRequirement) return false;
         return branchRoles.includes(data.role);
-    }, [data.role]);
+    }, [data.role, bypassBranchRequirement]);
 
     const handleRoleChange = (e) => {
         const newRole = e.target.value;
@@ -29,8 +30,9 @@ export default function RoleAssignmentForm({ data, setData, errors, roles, branc
                     id="role"
                     value={data.role}
                     onChange={handleRoleChange}
-                    className="w-full rounded-md border-gray-300 shadow-sm focus:border-[#2d6a7f] focus:ring-[#2d6a7f] text-sm py-2.5"
+                    className={`w-full rounded-md border-gray-300 shadow-sm focus:border-[#2d6a7f] focus:ring-[#2d6a7f] text-sm py-2.5 ${lockedRole ? 'bg-gray-100 cursor-not-allowed opacity-80' : ''}`}
                     required
+                    disabled={!!lockedRole}
                 >
                     <option value="">Select a role...</option>
                     {roles.map((role) => (
@@ -42,7 +44,8 @@ export default function RoleAssignmentForm({ data, setData, errors, roles, branc
                 <InputError message={errors.role} />
             </div>
 
-            <div className="space-y-1.5">
+            {!bypassBranchRequirement && (
+                <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                     <InputLabel htmlFor="branch_id" value="Assigned Branch" />
                     {isBranchRequired && (
@@ -75,7 +78,8 @@ export default function RoleAssignmentForm({ data, setData, errors, roles, branc
                         : "HQ roles handle company-wide operations."}
                 </p>
                 <InputError message={errors.branch_id} />
-            </div>
+                </div>
+            )}
         </div>
     );
 }

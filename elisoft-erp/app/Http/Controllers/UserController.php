@@ -69,6 +69,7 @@ class UserController extends Controller
                     'update'  => request()->user()->can('update', $user),
                     'delete'  => request()->user()->can('delete', $user),
                     'restore' => $user->trashed() && request()->user()->can('restore', $user),
+                    'resendWelcome' => request()->user()->can('resendWelcome', $user),
                 ]
             ]);
         });
@@ -142,6 +143,42 @@ class UserController extends Controller
     }
 
     /**
+     * Quick-create a user and return JSON (for use in modals that need the user ID back).
+     */
+    public function quickStore(StoreUserRequest $request)
+    {
+        $validated = $request->validated();
+
+        $user = User::create([
+            'full_name'     => $validated['full_name'],
+            'email'         => $validated['email'],
+            'password'      => Hash::make(\Illuminate\Support\Str::random(16)),
+            'branch_id'     => $validated['branch_id'] ?? null,
+            'phone_number'  => $validated['phone_number'] ?? null,
+            'is_active'     => true,
+            'created_by_id' => $request->user()->id,
+        ]);
+
+        $user->assignRole($validated['role']);
+
+        // Send invitation
+        $token = Password::createToken($user);
+        $invitationLink = url(route('password.reset', [
+            'token' => $token,
+            'email' => $user->email,
+        ], false));
+        $user->notify(new \App\Notifications\UserWelcomeNotification($user, $invitationLink, ['email']));
+
+        return response()->json([
+            'user' => [
+                'id'        => $user->id,
+                'full_name' => $user->full_name,
+                'email'     => $user->email,
+            ]
+        ], 201);
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show(User $user)
@@ -203,5 +240,27 @@ class UserController extends Controller
         $user->update(['is_active' => true]);
 
         return redirect()->back()->with('success', 'User restored and activated successfully.');
+    }
+
+    /**
+     * Resend the welcome/invitation email.
+     */
+    public function resendWelcomeEmail(User $user)
+    {
+        Gate::authorize('resendWelcome', $user);
+
+        if ($user->last_login_at) {
+            return redirect()->back()->with('error', 'User has already logged in once.');
+        }
+
+        $token = Password::createToken($user);
+        $invitationLink = url(route('password.reset', [
+            'token' => $token,
+            'email' => $user->email,
+        ], false));
+
+        $user->notify(new \App\Notifications\UserWelcomeNotification($user, $invitationLink, ['email']));
+
+        return redirect()->back()->with('success', 'Welcome email resent successfully.');
     }
 }

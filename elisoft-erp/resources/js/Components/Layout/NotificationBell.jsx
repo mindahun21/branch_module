@@ -1,22 +1,35 @@
 import { useState, useEffect, useRef } from "react";
-import { usePage } from "@inertiajs/react";
+import { usePage, Link } from "@inertiajs/react";
 import {
     MdNotificationsNone,
     MdNotifications,
     MdDoneAll,
     MdCircle,
+    MdOpenInNew,
 } from "react-icons/md";
 import axios from "axios";
 
 export default function NotificationBell() {
     const { notifications: shared } = usePage().props;
 
-    const linkifyHtml = (html) => {
-        if (!html) return "";
-        return html.replace(
-            /(^|[^"'])(https?:\/\/[^\s<]+)/g,
-            '$1<a href="$2" target="_blank" rel="noopener noreferrer" class="text-[#2d6a7f] hover:underline font-bold" onClick="event.stopPropagation()">$2</a>'
-        );
+    /**
+     * Extract the first <a> tag from an HTML string.
+     * Returns { bodyHtml, linkHref, linkText } where bodyHtml has the anchor removed.
+     */
+    const extractLink = (html) => {
+        if (!html) return { bodyHtml: "", linkHref: null, linkText: null };
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = html;
+        const anchor = tempDiv.querySelector("a");
+        if (anchor) {
+            const linkHref = anchor.getAttribute("href");
+            const linkText = anchor.textContent || "View";
+            anchor.remove();
+            // Clean trailing <br> left by the anchor removal
+            const bodyHtml = tempDiv.innerHTML.replace(/<br\s*\/?>\s*$/gi, "").trim();
+            return { bodyHtml, linkHref, linkText };
+        }
+        return { bodyHtml: html, linkHref: null, linkText: null };
     };
 
     const [open, setOpen] = useState(false);
@@ -44,7 +57,9 @@ export default function NotificationBell() {
     const fetchNotifications = async () => {
         setLoading(true);
         try {
-            const res = await axios.get(route("notifications.index"));
+            const res = await axios.get(route("notifications.index"), {
+                headers: { Accept: "application/json" },
+            });
             setNotifications(res.data.notifications);
             setUnreadCount(res.data.unreadCount);
         } catch (e) {
@@ -82,9 +97,16 @@ export default function NotificationBell() {
         rent_expiry: "bg-orange-100 text-orange-700",
         utility_overdue: "bg-yellow-100 text-yellow-700",
         vehicle_service: "bg-purple-100 text-purple-700",
+        agreement_review_alert: "bg-amber-100 text-amber-700",
+        agreement_approved_alert: "bg-emerald-100 text-emerald-700",
+        agreement_expiry_alert: "bg-red-100 text-red-700",
+        agreement_renewal_alert: "bg-violet-100 text-violet-700",
+        branch_request_alert: "bg-emerald-100 text-emerald-700",
+        branch_assigned_alert: "bg-[#2d6a7f]/20 text-[#2d6a7f]",
     };
 
-    const getTypeLabel = (type) => type?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) ?? "Alert";
+    const getTypeLabel = (type) =>
+        type?.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) ?? "Alert";
 
     return (
         <div className="relative" ref={panelRef}>
@@ -100,7 +122,7 @@ export default function NotificationBell() {
                     <MdNotificationsNone size={24} />
                 )}
 
-                {/* Badge — only visible when there are unread messages */}
+                {/* Badge */}
                 {unreadCount > 0 && (
                     <span className="absolute top-1 right-1 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-red-500 rounded-full ring-2 ring-white leading-none">
                         {unreadCount > 99 ? "99+" : unreadCount}
@@ -143,50 +165,80 @@ export default function NotificationBell() {
                                 <p className="text-xs">No notifications yet.</p>
                             </div>
                         ) : (
-                            notifications.map((n) => (
-                                <div
-                                    key={n.id}
-                                    onClick={() => !n.read_at && markAsRead(n.id)}
-                                    className={`w-full text-left px-4 py-3 border-b border-gray-50 transition-colors group cursor-pointer ${
-                                        n.read_at
-                                            ? "bg-white hover:bg-gray-50"
-                                            : "bg-blue-50/60 hover:bg-blue-50"
-                                    }`}
-                                >
-                                    <div className="flex items-start gap-3">
-                                        {/* Unread dot */}
-                                        <div className="mt-1.5 shrink-0">
-                                            {!n.read_at ? (
-                                                <MdCircle size={8} className="text-[#2d6a7f]" />
-                                            ) : (
-                                                <div className="w-2 h-2" />
-                                            )}
-                                        </div>
+                            notifications.map((n) => {
+                                const { bodyHtml, linkHref, linkText } = extractLink(n.message);
+                                return (
+                                    <div
+                                        key={n.id}
+                                        onClick={() => {
+                                            if (!n.read_at) markAsRead(n.id);
+                                            window.location.href = route("notifications.index", { open_id: n.id });
+                                            setOpen(false);
+                                        }}
+                                        className={`w-full text-left px-4 py-3 border-b border-gray-50 transition-colors cursor-pointer ${
+                                            n.read_at
+                                                ? "bg-white hover:bg-gray-50"
+                                                : "bg-blue-50/60 hover:bg-blue-50"
+                                        }`}
+                                    >
+                                        <div className="flex items-start gap-3">
+                                            {/* Unread dot */}
+                                            <div className="mt-1.5 shrink-0">
+                                                {!n.read_at ? (
+                                                    <MdCircle size={8} className="text-[#2d6a7f]" />
+                                                ) : (
+                                                    <div className="w-2 h-2" />
+                                                )}
+                                            </div>
 
-                                        <div className="flex-1 min-w-0">
-                                            {/* Type badge */}
-                                            <span className={`inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider mb-1 ${typeColors[n.type] ?? "bg-gray-100 text-gray-600"}`}>
-                                                {getTypeLabel(n.type)}
-                                            </span>
-                                            {/* Message */}
-                                            <p 
-                                                className="text-sm text-gray-700 leading-snug line-clamp-3"
-                                                dangerouslySetInnerHTML={{ __html: linkifyHtml(n.message) }}
-                                            />
-                                            {/* Timestamp */}
-                                            <p className="text-[11px] text-gray-400 mt-1">{n.created_at}</p>
+                                            <div className="flex-1 min-w-0">
+                                                {/* Type badge */}
+                                                <span className={`inline-block px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider mb-1 ${typeColors[n.type] ?? "bg-gray-100 text-gray-600"}`}>
+                                                    {getTypeLabel(n.type)}
+                                                </span>
+
+                                                {/* Message body (link removed) */}
+                                                <p
+                                                    className="text-sm text-gray-700 leading-snug line-clamp-2"
+                                                    dangerouslySetInnerHTML={{ __html: bodyHtml }}
+                                                />
+
+                                                {/* Timestamp */}
+                                                <p className="text-[11px] text-gray-400 mt-1">{n.created_at}</p>
+
+                                                {/* Action link — bottom right, does NOT navigate to notifications page */}
+                                                {linkHref && (
+                                                    <div className="flex justify-end mt-2">
+                                                        <a
+                                                            href={linkHref}
+                                                            onClick={(e) => {
+                                                                e.stopPropagation(); // prevent body click handler
+                                                                if (!n.read_at) markAsRead(n.id);
+                                                                setOpen(false);
+                                                            }}
+                                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#2d6a7f] hover:text-[#1a4f5f] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-full border border-[#2d6a7f]/20 transition-colors"
+                                                        >
+                                                            {linkText}
+                                                            <MdOpenInNew size={11} />
+                                                        </a>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))
+                                );
+                            })
                         )}
                     </div>
 
                     {/* Footer */}
-                    <div className="px-4 py-2.5 border-t border-gray-100 bg-gray-50">
-                        <p className="text-center text-xs text-gray-400 font-medium">
-                            Showing last 10 notifications
-                        </p>
+                    <div className="px-4 py-2.5 border-t border-gray-100 bg-gray-50 text-center">
+                        <Link
+                            href={route("notifications.index")}
+                            className="text-xs font-bold text-[#2d6a7f] hover:text-[#1a4f5f] hover:underline transition-colors"
+                        >
+                            View All Notifications
+                        </Link>
                     </div>
                 </div>
             )}

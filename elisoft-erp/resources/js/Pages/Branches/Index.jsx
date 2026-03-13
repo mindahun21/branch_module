@@ -3,10 +3,8 @@ import { Head, usePage, router } from "@inertiajs/react";
 import DataTable from "@/Components/DataDisplay/DataTable";
 import TextInput from "@/Components/Shared/UI/TextInput";
 import CreateBranchRequestModal from "@/Components/Features/BranchRequests/CreateBranchRequestModal";
-import BranchRequestList from "@/Components/Features/BranchRequests/BranchRequestList";
 import { useMemo, useState, useEffect, useCallback } from "react";
 import {
-    MdAdd,
     MdBusiness,
     MdSearch,
     MdLocationOn,
@@ -16,18 +14,12 @@ import {
 
 export default function Index({
     branches,
-    branchRequests,
     filters,
-    pendingRequestsCount,
 }) {
     const { auth } = usePage().props;
 
-    // State derived from URL filters
-    const [activeTab, setActiveTab] = useState(filters?.tab || "branches");
     const [search, setSearch] = useState(filters?.search || "");
-    const [showCreateModal, setShowCreateModal] = useState(false);
 
-    // Get page index correctly (TanStack is 0-indexed, Laravel is 1-indexed)
     const urlParams = new URLSearchParams(window.location.search);
     const initialPage = parseInt(urlParams.get("page")) || 1;
 
@@ -37,11 +29,10 @@ export default function Index({
     });
 
     const updateInertia = useCallback(
-        (newTab, newSearch, newPage, newPerPage) => {
+        (newSearch, newPage, newPerPage) => {
             router.get(
                 route("branches.index"), // Assuming 'branches.index' is the named route
                 {
-                    tab: newTab,
                     search: newSearch,
                     page: newPage,
                     per_page: newPerPage,
@@ -56,25 +47,17 @@ export default function Index({
     useEffect(() => {
         const timer = setTimeout(() => {
             if (search !== (filters?.search || "")) {
-                updateInertia(activeTab, search, 1, pagination.pageSize);
+                updateInertia(search, 1, pagination.pageSize);
                 setPagination((prev) => ({ ...prev, pageIndex: 0 }));
             }
         }, 300);
         return () => clearTimeout(timer);
     }, [
         search,
-        activeTab,
         filters?.search,
         pagination.pageSize,
         updateInertia,
     ]);
-
-    // Handle tab change
-    const handleTabChange = (tab) => {
-        setActiveTab(tab);
-        updateInertia(tab, search, 1, pagination.pageSize);
-        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-    };
 
     // Handle pagination change from React Table
     const handlePaginationChange = (updater) => {
@@ -82,20 +65,14 @@ export default function Index({
             typeof updater === "function" ? updater(pagination) : updater;
         setPagination(newPagination);
         updateInertia(
-            activeTab,
             search,
             newPagination.pageIndex + 1,
             newPagination.pageSize,
         );
     };
 
-    const branchData = activeTab === "branches" ? branches?.data || [] : [];
-    const requestData =
-        activeTab === "requests" ? branchRequests?.data || [] : [];
-    const pageCount =
-        activeTab === "branches"
-            ? branches?.last_page || 1
-            : branchRequests?.last_page || 1;
+    const branchData = branches?.data || [];
+    const pageCount = branches?.last_page || 1;
 
     const columnsBranches = useMemo(
         () => [
@@ -174,74 +151,14 @@ export default function Index({
         <AuthenticatedLayout>
             <Head title="Branch Management" />
 
-            {/* Horizontal Tabs - Redesigned for absolute clarity and high-end feel */}
-            <div className="flex items-center gap-2 border-b border-gray-100 mb-8 bg-white/40 backdrop-blur-md p-1.5 rounded-2xl w-fit shadow-sm border">
-                <button
-                    onClick={() => handleTabChange("branches")}
-                    className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 relative z-10 ${
-                        activeTab === "branches"
-                            ? "bg-[#2d6a7f] text-white shadow-xl shadow-[#2d6a7f]/20 scale-[1.02]"
-                            : "text-gray-500 hover:bg-gray-100"
-                    }`}
-                >
-                    <MdBusiness size={20} />
-                    <span>Active Branches</span>
-                </button>
-                {(auth?.can?.createBranchRequest ||
-                    auth?.can?.approveBranchRequest) && (
-                    <button
-                        onClick={() => handleTabChange("requests")}
-                        className={`flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-bold transition-all duration-300 relative z-10 ${
-                            activeTab === "requests"
-                                ? "bg-[#2d6a7f] text-white shadow-xl shadow-[#2d6a7f]/20 scale-[1.02]"
-                                : "text-gray-500 hover:bg-gray-100"
-                        }`}
-                    >
-                        <span>Branch create Requests</span>
-                        <span
-                            className={`ml-1 flex h-5 w-5 items-center justify-center text-[10px] rounded-full font-bold ${
-                                activeTab === "requests"
-                                    ? "bg-white/20 text-white"
-                                    : "bg-gray-200 text-gray-500"
-                            }`}
-                        >
-                            {pendingRequestsCount || 0}
-                        </span>
-                    </button>
-                )}
-            </div>
-
-            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-6 mt-8">
                 <div className="max-w-2xl">
                     <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">
-                        {activeTab === "branches"
-                            ? "Branch Network"
-                            : "Expansion Pipeline"}
+                        Branch Network
                     </h1>
                     <p className="text-gray-500 text-base mt-2 leading-relaxed">
-                        {activeTab === "branches"
-                            ? "Oversee operational branches and expansion requests across the platform."
-                            : "Evaluate and approve new branch office proposals submitted by system admins."}
+                        Oversee operational branches across the platform.
                     </p>
-                </div>
-
-                <div className="flex shrink-0">
-                    {auth?.can?.createBranchRequest && (
-                        <button
-                            onClick={() => setShowCreateModal(true)}
-                            className="flex items-center gap-2 bg-[#2d6a7f] hover:bg-[#255768] text-white px-6 py-3 rounded-xl font-bold transition-all shadow-lg shadow-[#2d6a7f]/30 active:scale-95 group"
-                        >
-                            <MdAdd
-                                size={22}
-                                className="group-hover:rotate-90 transition-transform duration-300"
-                            />
-                            <span>
-                                {activeTab === "branches"
-                                    ? "Request New Branch"
-                                    : "New Proposal"}
-                            </span>
-                        </button>
-                    )}
                 </div>
             </div>
 
@@ -251,7 +168,7 @@ export default function Index({
                         name="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        placeholder={`Search ${activeTab === "branches" ? "branch names, codes..." : "proposal titles..."}`}
+                        placeholder="Search branch names, codes..."
                         className="w-full pl-11 py-3 text-sm border-gray-200 focus:border-[#2d6a7f] focus:ring-4 focus:ring-[#2d6a7f]/10 rounded-xl bg-white shadow-sm transition-all"
                     />
                     <MdSearch
@@ -262,32 +179,18 @@ export default function Index({
             </div>
 
             <div className="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden p-2">
-                {activeTab === "branches" ? (
-                    <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
-                        <DataTable
-                            data={branchData}
-                            columns={columnsBranches}
-                            noCardTitle={true}
-                            manualPagination={true}
-                            pageCount={pageCount}
-                            pagination={pagination}
-                            onPaginationChange={handlePaginationChange}
-                        />
-                    </div>
-                ) : (
-                    <BranchRequestList
-                        requests={requestData}
-                        pagination={pagination}
+                <div className="animate-in fade-in slide-in-from-bottom-2 duration-500">
+                    <DataTable
+                        data={branchData}
+                        columns={columnsBranches}
+                        noCardTitle={true}
+                        manualPagination={true}
                         pageCount={pageCount}
+                        pagination={pagination}
                         onPaginationChange={handlePaginationChange}
                     />
-                )}
+                </div>
             </div>
-
-            <CreateBranchRequestModal
-                show={showCreateModal}
-                onClose={() => setShowCreateModal(false)}
-            />
         </AuthenticatedLayout>
     );
 }

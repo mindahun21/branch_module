@@ -22,19 +22,29 @@ import {
     MdSettingsBackupRestore,
 } from "react-icons/md";
 
-export default function Index({ users, filters, branches, roles, isBranchManager }) {
+export default function Index({
+    users,
+    filters,
+    branches,
+    roles,
+    isBranchManager,
+}) {
     const { auth } = usePage().props;
     const can = auth.can ?? {};
+    console.log(users);
 
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [showRestoreModal, setShowRestoreModal] = useState(false);
+    const [showResendModal, setShowResendModal] = useState(false);
     const [editingUser, setEditingUser] = useState(null);
     const [deletingUser, setDeletingUser] = useState(null);
     const [restoringUser, setRestoringUser] = useState(null);
+    const [resendingUser, setResendingUser] = useState(null);
     const [processingDelete, setProcessingDelete] = useState(false);
     const [processingRestore, setProcessingRestore] = useState(false);
+    const [processingResend, setProcessingResend] = useState(false);
     const [pagination, setPagination] = useState({
         pageIndex: users.current_page - 1,
         pageSize: users.per_page,
@@ -77,12 +87,12 @@ export default function Index({ users, filters, branches, roles, isBranchManager
     };
 
     const handleReset = () => {
-        const resetValues = { 
-            search: "", 
-            branch_id: "", 
-            role: "", 
-            is_active: "", 
-            archived: false 
+        const resetValues = {
+            search: "",
+            branch_id: "",
+            role: "",
+            is_active: "",
+            archived: false,
         };
         setValues(resetValues);
         applyFilters(resetValues);
@@ -90,16 +100,38 @@ export default function Index({ users, filters, branches, roles, isBranchManager
 
     const handleRestoreConfirm = () => {
         if (!restoringUser) return;
-        
+
         setProcessingRestore(true);
-        router.post(route('users.restore', restoringUser.id), {}, {
-            onSuccess: () => {
-                setShowRestoreModal(false);
-                setRestoringUser(null);
+        router.post(
+            route("users.restore", restoringUser.id),
+            {},
+            {
+                onSuccess: () => {
+                    setShowRestoreModal(false);
+                    setRestoringUser(null);
+                },
+                onFinish: () => setProcessingRestore(false),
+                preserveScroll: true,
             },
-            onFinish: () => setProcessingRestore(false),
-            preserveScroll: true,
-        });
+        );
+    };
+
+    const handleResendConfirm = () => {
+        if (!resendingUser) return;
+
+        setProcessingResend(true);
+        router.post(
+            route("users.resend-welcome", resendingUser.id),
+            {},
+            {
+                onSuccess: () => {
+                    setShowResendModal(false);
+                    setResendingUser(null);
+                },
+                onFinish: () => setProcessingResend(false),
+                preserveScroll: true,
+            },
+        );
     };
 
     // Handle pagination change from TanStack table
@@ -137,7 +169,9 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                             <p className="font-semibold text-gray-800 leading-tight">
                                 {info.getValue()}
                                 {info.row.original.deleted_at && (
-                                    <span className="ml-2 text-[9px] uppercase bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200">Archived</span>
+                                    <span className="ml-2 text-[9px] uppercase bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded border border-gray-200">
+                                        Archived
+                                    </span>
                                 )}
                             </p>
                             <div className="flex items-center gap-1 text-[11px] text-gray-400 mt-0.5">
@@ -212,7 +246,7 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                                     <div className="px-4 py-2 text-xs text-gray-400 uppercase font-bold border-b border-gray-50">
                                         Actions
                                     </div>
-                                    
+
                                     {user.can?.restore && (
                                         <button
                                             onClick={() => {
@@ -221,7 +255,9 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                                             }}
                                             className="flex items-center gap-2 w-full px-4 py-2 text-sm text-[#2d6a7f] hover:bg-blue-50 transition-colors font-bold"
                                         >
-                                            <MdSettingsBackupRestore size={18} />
+                                            <MdSettingsBackupRestore
+                                                size={18}
+                                            />
                                             Restore User
                                         </button>
                                     )}
@@ -234,7 +270,10 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                                             }}
                                             className="flex items-center gap-2 w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 transition-colors"
                                         >
-                                            <MdEdit size={18} className="text-[#2d6a7f]" />
+                                            <MdEdit
+                                                size={18}
+                                                className="text-[#2d6a7f]"
+                                            />
                                             Edit User
                                         </button>
                                     )}
@@ -252,11 +291,27 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                                         </button>
                                     )}
 
-                                    {!user.can?.update && !user.can?.delete && !user.can?.restore && (
-                                        <div className="px-4 py-2 text-xs text-gray-400 italic">
-                                            No permissions
-                                        </div>
-                                    )}
+                                    {user.can?.resendWelcome &&
+                                        !user.last_login_at && (
+                                            <button
+                                                onClick={() => {
+                                                    setResendingUser(user);
+                                                    setShowResendModal(true);
+                                                }}
+                                                className="flex items-center gap-2 w-full px-4 py-2 text-sm text-amber-600 hover:bg-amber-50 transition-colors border-t border-gray-50 font-bold"
+                                            >
+                                                <MdEmail size={18} />
+                                                Resend Welcome
+                                            </button>
+                                        )}
+
+                                    {!user.can?.update &&
+                                        !user.can?.delete &&
+                                        !user.can?.restore && (
+                                            <div className="px-4 py-2 text-xs text-gray-400 italic">
+                                                No permissions
+                                            </div>
+                                        )}
                                 </Dropdown.Content>
                             </Dropdown>
                         </div>
@@ -269,9 +324,9 @@ export default function Index({ users, filters, branches, roles, isBranchManager
 
     const handleDelete = () => {
         if (!deletingUser) return;
-        
+
         setProcessingDelete(true);
-        router.delete(route('users.destroy', deletingUser.id), {
+        router.delete(route("users.destroy", deletingUser.id), {
             onSuccess: () => {
                 setShowDeleteModal(false);
                 setDeletingUser(null);
@@ -363,7 +418,10 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                             className="w-4 h-4 text-[#2d6a7f] rounded border-gray-300 focus:ring-[#2d6a7f]"
                         />
                         <span className="flex items-center gap-1.5 text-sm font-medium text-gray-600 group-hover:text-gray-900 transition-colors">
-                            <MdHistory className="text-gray-400 group-hover:text-[#2d6a7f]" size={18} />
+                            <MdHistory
+                                className="text-gray-400 group-hover:text-[#2d6a7f]"
+                                size={18}
+                            />
                             Show Archived Users
                         </span>
                     </label>
@@ -409,7 +467,10 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                             onClick={() => setShowCreateModal(true)}
                             className="flex items-center gap-2 bg-[#2d6a7f] hover:bg-[#255768] text-white px-4 py-2.5 rounded-lg font-bold transition-all shadow-md shadow-[#2d6a7f]/20 group"
                         >
-                            <MdAdd size={20} className="group-hover:scale-110 transition-transform" />
+                            <MdAdd
+                                size={20}
+                                className="group-hover:scale-110 transition-transform"
+                            />
                             <span>Add New User</span>
                         </button>
                     ) : null
@@ -425,19 +486,19 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                 />
             )}
 
-            <EditUserModal 
-                show={showEditModal} 
+            <EditUserModal
+                show={showEditModal}
                 onClose={() => {
                     setShowEditModal(false);
                     setEditingUser(null);
-                }} 
+                }}
                 user={editingUser}
                 roles={roles}
                 branches={branches}
             />
 
-            <DeleteConfirmationModal 
-                show={showDeleteModal} 
+            <DeleteConfirmationModal
+                show={showDeleteModal}
                 onClose={() => {
                     setShowDeleteModal(false);
                     setDeletingUser(null);
@@ -462,6 +523,24 @@ export default function Index({ users, filters, branches, roles, isBranchManager
                 confirmText="Restore Now"
                 icon={MdSettingsBackupRestore}
                 processing={processingRestore}
+            />
+
+            <ConfirmationModal
+                show={showResendModal}
+                onClose={() => {
+                    setShowResendModal(false);
+                    setResendingUser(null);
+                }}
+                onConfirm={handleResendConfirm}
+                itemLabel={resendingUser?.full_name}
+                title="Resend Welcome Email"
+                description="This will send a new invitation link to:"
+                confirmText="Resend Email"
+                confirmColor="bg-amber-600"
+                icon={MdEmail}
+                iconColor="text-amber-600"
+                iconBg="bg-amber-50"
+                processing={processingResend}
             />
         </AuthenticatedLayout>
     );

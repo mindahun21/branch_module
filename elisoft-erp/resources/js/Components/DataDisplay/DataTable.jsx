@@ -20,19 +20,29 @@ export default function DataTable({
     actions,
     manualPagination = false,
     pageCount,
-    pagination,
+    pagination: externalPagination,
     onPaginationChange,
     filtersContent,
+    noCardTitle = false,
 }) {
     const [showFilters, setShowFilters] = React.useState(false);
+    const [internalPagination, setInternalPagination] = React.useState({
+        pageIndex: 0,
+        pageSize: 10,
+    });
+
+    // Use external pagination if provided (for server-side), otherwise use internal
+    const pagination = externalPagination ?? internalPagination;
+    const handlePaginationChange = onPaginationChange ?? setInternalPagination;
     
     const table = useReactTable({
-        data,
+        data: data ?? [],
         columns,
         getCoreRowModel: getCoreRowModel(),
+        getPaginationRowModel: getPaginationRowModel(),
         manualPagination,
         pageCount,
-        onPaginationChange,
+        onPaginationChange: handlePaginationChange,
         state: {
             pagination,
         },

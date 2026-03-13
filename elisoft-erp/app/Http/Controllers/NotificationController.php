@@ -11,22 +11,44 @@ class NotificationController extends Controller
      */
     public function index(Request $request)
     {
-        $notifications = $request->user()
+        if ($request->wantsJson()) {
+            $notifications = $request->user()
+                ->notifications()
+                ->latest()
+                ->take(10)
+                ->get()
+                ->map(fn($n) => [
+                    'id'         => $n->id,
+                    'type'       => $n->data['type'] ?? 'notification',
+                    'message'    => $n->data['message'] ?? 'You have a new notification.',
+                    'read_at'    => $n->read_at,
+                    'created_at' => $n->created_at->diffForHumans(),
+                ]);
+
+            return response()->json([
+                'notifications' => $notifications,
+                'unreadCount'   => $request->user()->unreadNotifications()->count(),
+            ]);
+        }
+
+        // Return full page for Inertia
+        $paginatedNotifications = $request->user()
             ->notifications()
             ->latest()
-            ->take(10)
-            ->get()
-            ->map(fn($n) => [
-                'id'         => $n->id,
-                'type'       => $n->data['type'] ?? 'notification',
-                'message'    => $n->data['message'] ?? 'You have a new notification.',
-                'read_at'    => $n->read_at,
-                'created_at' => $n->created_at->diffForHumans(),
-            ]);
+            ->paginate(15);
+            
+        // Map to ensure structured data for the frontend
+        $paginatedNotifications->getCollection()->transform(fn($n) => [
+            'id' => $n->id,
+            'type' => $n->data['type'] ?? 'notification',
+            'message' => $n->data['message'] ?? 'You have a new notification.',
+            'read_at' => $n->read_at,
+            'created_at' => $n->created_at->diffForHumans(),
+        ]);
 
-        return response()->json([
-            'notifications' => $notifications,
-            'unreadCount'   => $request->user()->unreadNotifications()->count(),
+        return \Inertia\Inertia::render('Notifications/Index', [
+            'notifications' => $paginatedNotifications,
+            'openId' => $request->query('open_id'),
         ]);
     }
 

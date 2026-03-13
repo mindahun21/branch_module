@@ -74,12 +74,36 @@ class BranchRequestController extends Controller
                     'full_name' => $manager->full_name,
                     'branch_name' => $branchRequest->proposed_name,
                     'budget' => number_format($branchRequest->proposed_budget),
-                    'invitation_link' => route('branch-requests.index'),
+                    'invitation_link' => route('branch-requests.show', $branchRequest->id),
                 ]
             ));
         }
 
         return redirect()->back()->with('success', 'Branch expansion request submitted successfully.');
+    }
+
+    /**
+     * Display a specific branch request.
+     */
+    public function show(Request $request, BranchRequest $branchRequest)
+    {
+        Gate::authorize('viewAny', BranchRequest::class); // using viewAny since view policy might not exist
+
+        $branchRequest->load(['requester']);
+
+        $unassignedManagers = \App\Models\User::role('branch_manager')
+            ->whereNull('branch_id')
+            ->get(['id', 'full_name', 'email']);
+        
+        $roles = \Spatie\Permission\Models\Role::all(['id', 'name']);
+        $allBranches = Branch::all(['id', 'official_name']);
+
+        return Inertia::render('BranchRequests/Show', [
+            'branchRequest' => $branchRequest,
+            'unassignedManagers' => $unassignedManagers,
+            'roles' => $roles,
+            'allBranches' => $allBranches,
+        ]);
     }
 
     /**
@@ -90,9 +114,10 @@ class BranchRequestController extends Controller
         Gate::authorize('approveOrReject', $branchRequest);
 
         $validated = $request->validate([
-            'status' => 'required|in:approved,rejected',
+            'status'        => 'required|in:approved,rejected',
             'official_name' => 'required_if:status,approved|string|max:255',
-            'manager_id' => 'required_if:status,approved|exists:users,id',
+            'manager_id'    => 'required_if:status,approved|exists:users,id',
+            'proposed_budget' => 'nullable|numeric|min:0',
         ]);
 
         $branchRequest->update([
@@ -100,6 +125,11 @@ class BranchRequestController extends Controller
         ]);
 
         if ($request->status === 'approved') {
+            // Update budget if provided
+            if (!empty($validated['proposed_budget'])) {
+                $branchRequest->update(['proposed_budget' => $validated['proposed_budget']]);
+            }
+
             // 1. Create the final Branch record
             $branch = Branch::create([
                 'request_id' => $branchRequest->id,
@@ -117,14 +147,15 @@ class BranchRequestController extends Controller
             $manager->notify(new \App\Notifications\BranchAssignmentNotification(
                 'branch_assigned_alert',
                 [
-                    'full_name' => $manager->full_name,
-                    'branch_name' => $branch->official_name,
-                    'invitation_link' => route('dashboard'),
+                    'full_name'       => $manager->full_name,
+                    'branch_name'     => $branch->official_name,
+                    'invitation_link' => route('agreements.create'),
                 ]
             ));
         }
 
-        return redirect()->back()->with('success', "Request marked as {$request->status}.");
+        return redirect()->route('branch-requests.show', $branchRequest->id)
+            ->with('success', "Request marked as {$request->status}.");
     }
 
     /**
